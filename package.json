@@ -1,0 +1,14 @@
+{
+  "name": "reading-check-prototype",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Pilot prototype of a parent-run 8-13 reading check with report states and a sample practice flow",
+  "scripts": {
+    "start": "python3 -m http.server 8765",
+    "test": "node test.js"
+  },
+  "license": "ISC",
+  "devDependencies": {
+    "jsdom": "^31.3.0"
+  }
+}

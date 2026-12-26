@@ -1,0 +1,748 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reading Check — Pilot Prototype</title>
+<style>
+  :root{
+    --ink:#17202a; --muted:#5b6770; --line:#d9dee3; --bg:#f6f7f9; --card:#ffffff;
+    --brand:#2457d6; --brand-ink:#ffffff; --good:#1e6b45; --warn:#8a5a00; --bad:#9b2c2c;
+    --radius:14px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  #app{max-width:760px;margin:0 auto;padding:18px 16px 64px}
+  .topbar{display:flex;justify-content:space-between;gap:12px;align-items:center;margin:4px 0 18px}
+  .brand{font-weight:700;letter-spacing:-.01em}
+  .pilot{font-size:12px;color:var(--warn);background:#fff4d6;border:1px solid #f0d49a;padding:6px 9px;border-radius:999px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:20px;box-shadow:0 1px 2px rgba(16,24,40,.04)}
+  .card + .card{margin-top:14px}
+  h1{font-size:26px;line-height:1.2;letter-spacing:-.02em;margin:0 0 8px}
+  h2{font-size:20px;margin:24px 0 8px}
+  h3{font-size:17px;margin:18px 0 6px}
+  p{margin:8px 0}
+  .muted{color:var(--muted)}
+  .small{font-size:14px}
+  .kicker{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--brand);font-weight:700;margin-bottom:8px}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:14px 0}
+  .row between{justify-content:space-between}
+  button{font:inherit;font-weight:600;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--ink);padding:11px 14px;cursor:pointer}
+  button.primary{background:var(--brand);border-color:var(--brand);color:var(--brand-ink)}
+  button.danger{color:var(--bad)}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  button.big{padding:14px 16px;font-size:17px;width:100%}
+  .choices{display:grid;gap:10px;margin:16px 0}
+  .choices button{text-align:left;padding:14px 16px;font-size:17px}
+  .word{font-size:56px;line-height:1.1;text-align:center;margin:18px 0;font-weight:700;letter-spacing:.01em}
+  .passage{font-size:21px;line-height:1.55;margin:16px 0}
+  input[type=text],input[type=email]{font:inherit;width:100%;padding:12px 13px;border:1px solid var(--line);border-radius:10px;background:#fff}
+  label.field{display:block;margin:12px 0}
+  label.field span{display:block;font-size:14px;color:var(--muted);margin-bottom:5px}
+  .progress{height:8px;background:#e6e9ec;border-radius:999px;overflow:hidden;margin:10px 0 18px}
+  .progress > div{height:100%;background:var(--brand);width:0;transition:width .2s ease}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  @media (max-width:520px){ .grid2{grid-template-columns:1fr} .word{font-size:44px} }
+  .note{background:#eef4ff;border:1px solid #c9d8f7;border-radius:12px;padding:12px 14px;margin:14px 0;font-size:14px}
+  .warnbox{background:#fff4d6;border:1px solid #f0d49a;border-radius:12px;padding:12px 14px;margin:14px 0;font-size:14px}
+  .ok{background:#eaf6ee;border:1px solid #b9d9c4;border-radius:12px;padding:12px 14px;margin:14px 0;font-size:14px}
+  .bad{background:#fdeeee;border:1px solid #e6bdbd;border-radius:12px;padding:12px 14px;margin:14px 0;font-size:14px}
+  .report{border:1px solid var(--line);border-radius:var(--radius);background:#fff;padding:22px}
+  .report h1{font-size:24px}
+  .report h2{font-size:19px;border-top:1px solid var(--line);padding-top:18px;margin-top:24px}
+  .report h2:first-of-type{border-top:0;padding-top:0;margin-top:12px}
+  .rule{height:1px;background:var(--line);margin:18px 0}
+  .mutedlist{padding-left:20px;margin:8px 0}
+  .mutedlist li{margin:6px 0}
+  .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+  @media print{
+    body{background:#fff}
+    #app{max-width:none;padding:0}
+    .no-print{display:none !important}
+    .report{border:0;padding:0}
+    .card{border:0;box-shadow:none;padding:0}
+  }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+"use strict";
+
+const app = document.getElementById("app");
+const STORAGE_KEY = "readingCheckPilotV1";
+
+const FORMS = {
+  A: {
+    label: "Grades 3–4",
+    p1: [
+      { q: "Listen: /f/ /a/ /s/ /t/. What word?", choices: ["fast", "past", "fest", "cast"], answer: 0 },
+      { q: "How many sounds do you hear in the word \"crab\"?", choices: ["2", "3", "4", "5"], answer: 2 },
+      { q: "Say \"strip.\" Now say it without the /s/.", choices: ["trip", "slip", "skip", "clip"], answer: 0 }
+    ],
+    p2: [
+      { w: "straw", real: true }, { w: "scrape", real: true }, { w: "chains", real: true }, { w: "float", real: true },
+      { w: "frobe", real: false }, { w: "shandle", real: false }, { w: "plaim", real: false }, { w: "strook", real: false }
+    ],
+    p3: ["was", "said", "come", "buy", "could", "one"],
+    passage: "The sun went down over the water. Maya walked to the dock with her dog. They listened to the waves and waited for the boat. Soon, a thin line of light appeared across the sky. Maya knew the day would end slowly, but she was not ready.",
+    p5: [
+      { sentence: "Put the milk in the ____.", word: "fridge" },
+      { sentence: "She will not go ____.", word: "home" },
+      { sentence: "The bird ____ over the tree.", word: "flew" },
+      { sentence: "He used a ____.", word: "knife" },
+      { sentence: "The sand was on the ____.", word: "road" },
+      { sentence: "She had a big ____.", word: "laugh" }
+    ]
+  },
+  B: {
+    label: "Grades 5–8",
+    p1: [
+      { q: "Listen: /b/ /l/ /a/ /n/ /k/. What word?", choices: ["blank", "blan", "black", "blunk"], answer: 0 },
+      { q: "How many sounds do you hear in the word \"garden\"?", choices: ["4", "5", "6", "7"], answer: 2 },
+      { q: "Say \"planet.\" Now say it without the /p/.", choices: ["lanet", "lantern", "plane", "plant"], answer: 0 }
+    ],
+    p2: [
+      { w: "contest", real: true }, { w: "schedule", real: true }, { w: "thunder", real: true }, { w: "rocket", real: true },
+      { w: "frast", real: false }, { w: "chune", real: false }, { w: "splode", real: false }, { w: "dramb", real: false }
+    ],
+    p3: ["often", "friend", "again", "enough", "through", "once"],
+    passage: "The library closed early on Friday, so Maya brought her project home. She spread her notes across the table and checked the clock. Only forty minutes remained, but the question was clear: what did the survey actually show? She started with the numbers, then looked for the reason behind them.",
+    p5: [
+      { sentence: "I hope you will ____ it soon.", word: "receive" },
+      { sentence: "The two lines are not ____.", word: "separate" },
+      { sentence: "You ____ have a pen.", word: "necessary" },
+      { sentence: "What a ____ sunset.", word: "beautiful" },
+      { sentence: "I ____ will help.", word: "definitely" },
+      { sentence: "Can you ____ that word?", word: "pronounce" }
+    ]
+  }
+};
+
+function defaultState() {
+  return {
+    screen: "start",
+    band: "A",
+    childName: "",
+    consent: false,
+    p1: [null, null, null],
+    p1Idx: 0,
+    p2: [null, null, null, null, null, null, null, null],
+    p2Idx: 0,
+    p3: [null, null, null, null, null, null],
+    p3Idx: 0,
+    p5: [null, null, null, null, null, null],
+    p5Idx: 0,
+    p5Error: [null, null, null, null, null, null],
+    fluency: { active: false, secondsLeft: 0, timer: null, showInputs: false, done: false, wcpm: "", miscues: "" },
+    result: null,
+    demo: null,
+    practiceDone: false,
+    email: ""
+  };
+}
+
+let S = loadState();
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return defaultState();
+    const parsed = JSON.parse(raw);
+    return Object.assign(defaultState(), parsed);
+  } catch (e) {
+    return defaultState();
+  }
+}
+
+function saveState() {
+  try {
+    const copy = Object.assign({}, S);
+    if (copy.fluency && copy.fluency.timer) copy.fluency.timer = null;
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(copy));
+  } catch (e) {}
+}
+
+function stopTimer() {
+  if (S.fluency.timer) {
+    clearInterval(S.fluency.timer);
+    S.fluency.timer = null;
+  }
+}
+
+function go(screen) {
+  S.screen = screen;
+  saveState();
+  render();
+}
+
+function pct(n, d) { return d ? n / d : null; }
+
+function computeResult() {
+  const form = FORMS[S.band];
+  const p1ok = S.p1.filter((v, i) => v === form.p1[i].answer).length;
+  const p2real = S.p2.filter((v, i) => v === 1 && form.p2[i].real).length;
+  const p2pseudo = S.p2.filter((v, i) => v === 1 && !form.p2[i].real).length;
+  const p3ok = S.p3.filter(v => v === 1).length;
+  const p5ok = S.p5.filter(v => v === 1).length;
+  const fluDone = String(S.fluency.wcpm) !== "" && String(S.fluency.miscues) !== "";
+  const missing = S.p1.some(v => v === null) || S.p2.some(v => v === null) || S.p3.some(v => v === null) || S.p5.some(v => v === null) || !fluDone;
+  const realPct = pct(p2real, 4);
+  const pseudoPct = pct(p2pseudo, 4);
+
+  if (missing) {
+    return { state: "inconclusive", p1ok, p2real, p2pseudo, p3ok, p5ok, realPct, pseudoPct, missing: true };
+  }
+
+  const areas = [];
+  if (pseudoPct < 0.75 || realPct < 0.9) areas.push("decoding");
+  if (p3ok < 5) areas.push("sight words");
+  if (p5ok < 5) areas.push("spelling");
+  if (p1ok < 3) areas.push("sound awareness");
+
+  let state;
+  if ((pseudoPct < 0.5 && realPct < 0.75) || p3ok < 3 || p5ok < 3 || p1ok < 2) state = "noticeable";
+  else if (pseudoPct < 0.75 || realPct < 0.9 || p3ok < 5 || p5ok < 5 || p1ok < 3) state = "moderate";
+  else state = "track";
+
+  return { state, p1ok, p2real, p2pseudo, p3ok, p5ok, realPct, pseudoPct, missing: false, areas };
+}
+
+function areaText(areas) {
+  if (!areas || !areas.length) return "none of the areas we tried showed a clear weakness";
+  return areas.join(", ");
+}
+
+function renderStart() {
+  const form = FORMS[S.band];
+  app.innerHTML = `
+    <div class="topbar">
+      <div class="brand">Reading Check</div>
+      <div class="pilot">Pilot prototype · not a diagnostic tool</div>
+    </div>
+    <div class="card">
+      <h1>Find out where reading support might help</h1>
+      <p class="muted">A short, parent-run check for ages 8–13. It looks at sounds, word reading, fluency, and spelling. It takes about 10 minutes.</p>
+      <div class="warnbox">This is a screening prototype, not a diagnosis and not a validated clinical measure. It cannot tell you whether a child has dyslexia. It can help you decide what to do next.</div>
+
+      <label class="field"><span>Which grade band is your child in?</span>
+        <div class="choices">
+          <button data-action="band" data-v="A">Grades 3–4 <span class="muted small">(roughly ages 8–10)</span></button>
+          <button data-action="band" data-v="B">Grades 5–8 <span class="muted small">(roughly ages 10–13)</span></button>
+        </div>
+      </label>
+
+      <label class="field"><span>Child's first name or initials (optional)</span>
+        <input id="childName" type="text" autocomplete="off" placeholder="e.g. J. or Alex" value="${escapeAttr(S.childName)}">
+      </label>
+
+      <label style="display:flex;gap:10px;align-items:flex-start;margin:14px 0;font-size:15px">
+        <input id="consent" type="checkbox" value="1" ${S.consent ? "checked" : ""} style="width:20px;height:20px;margin-top:2px">
+        <span>I understand this is a pilot screening prototype, not a diagnosis, and I will not use it as a clinical or legal diagnosis.</span>
+      </label>
+
+      <div class="row">
+        <button class="primary big" data-action="start">Start the check</button>
+      </div>
+      <p class="small muted">Answers stay in this browser. No recordings, no accounts. You can start over at any time.</p>
+    </div>
+  `;
+}
+
+function escapeAttr(s) {
+  return String(s || "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+}
+
+function renderTest() {
+  const form = FORMS[S.band];
+  const total = 3 + 8 + 6 + 1 + 6;
+  let part = 1, done = 0;
+
+  if (S.p1Idx < 3) { part = 1; done = S.p1Idx; }
+  else if (S.p2Idx < 8) { part = 2; done = 3 + S.p2Idx; }
+  else if (S.p3Idx < 6) { part = 3; done = 11 + S.p3Idx; }
+  else if (S.p5Idx === 0 && !S.fluency.done) { part = 4; done = 17; }
+  else if (S.p5Idx < 6) { part = 5; done = 18 + S.p5Idx; }
+  else { part = 5; done = 23; }
+
+  const pctDone = Math.min(100, Math.round((done / 23) * 100));
+
+  let body = "";
+  if (part === 1) {
+    const item = form.p1[S.p1Idx];
+    body = `
+      <div class="card">
+        <div class="kicker">Part 1 of 5 · Sounds</div>
+        <h1>${item.q}</h1>
+        <p class="muted">Choose one answer. If it is hard, the parent can help the child say it aloud.</p>
+        <div class="choices">
+          ${item.choices.map((c, i) => `<button data-action="p1" data-i="${S.p1Idx}" data-v="${i}">${c}</button>`).join("")}
+        </div>
+      </div>`;
+  } else if (part === 2) {
+    const item = form.p2[S.p2Idx];
+    body = `
+      <div class="card">
+        <div class="kicker">Part 2 of 5 · Word reading</div>
+        <h1>${item.w}</h1>
+        <p class="muted">${item.real ? "The child reads this real word aloud." : "This is a nonsense word. The child reads it aloud as best they can."}</p>
+        <p class="muted">Parent: click Correct or Not correct after the child reads it. Do not tell the answer.</p>
+        <div class="row">
+          <button class="primary big" data-action="p2" data-i="${S.p2Idx}" data-v="1">Correct</button>
+          <button class="big" data-action="p2" data-i="${S.p2Idx}" data-v="0">Not correct</button>
+        </div>
+      </div>`;
+  } else if (part === 3) {
+    const word = form.p3[S.p3Idx];
+    body = `
+      <div class="card">
+        <div class="kicker">Part 3 of 5 · Common words</div>
+        <h1>${word}</h1>
+        <p class="muted">The child reads this word aloud. Parent: click Correct or Not correct.</p>
+        <div class="row">
+          <button class="primary big" data-action="p3" data-i="${S.p3Idx}" data-v="1">Correct</button>
+          <button class="big" data-action="p3" data-i="${S.p3Idx}" data-v="0">Not correct</button>
+        </div>
+      </div>`;
+  } else if (part === 4) {
+    body = `
+      <div class="card">
+        <div class="kicker">Part 4 of 5 · Fluency</div>
+        <h1>Read this aloud for one minute</h1>
+        <div class="passage">${form.passage}</div>
+        <p class="muted">Start the timer when the child begins. After one minute, stop. Parent: enter how many words the child read correctly and how many miscues occurred.</p>
+        <div class="row">
+          <button class="primary" data-action="fluStart" ${S.fluency.active || S.fluency.showInputs ? "disabled" : ""}>Start 60-second timer</button>
+          <button data-action="fluStop" ${S.fluency.active ? "" : "hidden"}>Stop early</button>
+          <span id="clock" class="muted">${S.fluency.secondsLeft || ""}</span>
+        </div>
+        <div id="fluInputs" ${S.fluency.showInputs || S.fluency.wcpm !== "" ? "" : "hidden"}>
+          <label class="field"><span>Words read correctly</span><input id="wcpm" type="number" min="0" inputmode="numeric" value="${escapeAttr(S.fluency.wcpm)}"></label>
+          <label class="field"><span>Miscues (or 0)</span><input id="miscues" type="number" min="0" inputmode="numeric" value="${escapeAttr(S.fluency.miscues)}"></label>
+          <div class="row"><button class="primary" data-action="fluDone">See my result</button></div>
+        </div>
+      </div>`;
+  } else {
+    const item = form.p5[S.p5Idx];
+    const answered = S.p5[S.p5Idx] !== null;
+    body = `
+      <div class="card">
+        <div class="kicker">Part 5 of 5 · Spelling</div>
+        <h1>${item.sentence}</h1>
+        <p class="muted">Child types or writes the missing word. Parent: check it.</p>
+        <label class="field"><span>Word</span><input id="spellInput" type="text" autocomplete="off" style="font-size:22px;padding:14px" value="${answered ? escapeAttr(form.p5[S.p5Idx].word) : ""}" ${answered ? "disabled" : ""}></label>
+        <div id="spellFeedback"></div>
+        <div class="row" id="spellCheckRow" ${answered ? "hidden" : ""}>
+          <button class="primary" data-action="spellCheck" data-i="${S.p5Idx}">Check word</button>
+        </div>
+        <div class="row" id="spellActions" ${answered ? "" : "hidden"}>
+          <button class="primary" data-action="spellNext">Next</button>
+        </div>
+        ${answered ? `
+          <div class="row">
+            <button data-action="spellError" data-i="${S.p5Idx}" data-v="sound">Sound-based error</button>
+            <button data-action="spellError" data-i="${S.p5Idx}" data-v="visual">Visual error</button>
+            <button data-action="spellError" data-i="${S.p5Idx}" data-v="unsure">Not sure</button>
+          </div>
+        ` : ""}
+      </div>`;
+  }
+
+  app.innerHTML = `
+    <div class="topbar">
+      <div class="brand">Reading Check</div>
+      <div class="pilot">Pilot prototype</div>
+    </div>
+    <div class="progress"><div style="width:${pctDone}%"></div></div>
+    ${body}
+    <div class="row no-print">
+      <button class="danger" data-action="quit">Start over</button>
+    </div>
+  `;
+}
+
+function renderResult() {
+  const r = S.result || computeResult();
+  const form = FORMS[S.band];
+  app.innerHTML = `
+    <div class="topbar">
+      <div class="brand">Reading Check</div>
+      <div class="pilot">Pilot prototype</div>
+    </div>
+    <div class="card">
+      <div class="kicker">Result summary</div>
+      <h1>What we saw</h1>
+      <ul class="mutedlist">
+        <li>Sound awareness: ${r.p1ok} of 3</li>
+        <li>Real words: ${r.p2real} of 4 · Nonsense words: ${r.p2pseudo} of 4</li>
+        <li>Common words: ${r.p3ok} of 6</li>
+        <li>Spelling: ${r.p5ok} of 6</li>
+        <li>Fluency: ${escapeAttr(S.fluency.wcpm)} words correct, ${escapeAttr(S.fluency.miscues)} miscues</li>
+      </ul>
+      ${r.missing ? '<div class="warnbox">Not every part was completed, so there is not enough consistent information to draw a conclusion.</div>' : ""}
+      <div class="row">
+        <button class="primary big" data-action="report">See the full report</button>
+      </div>
+    </div>
+  `;
+}
+
+function renderReport() {
+  const r = S.result || computeResult();
+  const form = FORMS[S.band];
+  const st = S.demo || r.state;
+  const areas = areaText(r.areas || []);
+  const name = S.childName ? " " + escapeAttr(S.childName) : "";
+
+  let meaning = "";
+  if (st === "track") {
+    meaning = `<div class="ok">The check did not show a clear weakness across the areas we tried. That does not prove there is no difficulty — it means this short check did not pick one up.</div>`;
+  } else if (st === "moderate") {
+    meaning = `<div class="warnbox">The pattern points to <strong>${areas}</strong> needing direct instruction. That is common and treatable. It is not a diagnosis.</div>`;
+  } else if (st === "noticeable") {
+    meaning = `<div class="bad">The pattern is more noticeable in <strong>${areas}</strong>. We recommend a qualified evaluation promptly and starting help now. Do not wait for the school process to begin support.</div>`;
+  } else {
+    meaning = `<div class="warnbox">There was not enough consistent information to draw a conclusion. This can happen with distraction, a hard day, or mixed patterns. Consider retesting in about two weeks with a different form, or a fuller evaluation.</div>`;
+  }
+
+  const next = st === "track"
+    ? `<ol><li>Keep reading together, listening to audiobooks, and doing short daily reading.</li><li>Recheck in about 6 months, or sooner if concerns grow.</li><li>Ask the school for a check if you see a specific new concern.</li></ol>`
+    : st === "inconclusive"
+      ? `<ol><li>Consider retesting in about two weeks with a different form.</li><li>Or ask the school for a fuller evaluation if concerns continue.</li><li>Start support now if the child is struggling, regardless of the inconclusive result.</li></ol>`
+      : `<ol><li>Start help now: 10–20 minutes of structured practice, or a tutor using structured literacy.</li><li>Request a school evaluation in writing using the paragraph below.</li><li>Remove barriers now: audiobooks or text-to-speech, extra time, less copying.</li><li>Recheck in 6–8 weeks, or sooner if there is no progress.</li></ol>`;
+
+  app.innerHTML = `
+    <div class="topbar no-print">
+      <div class="brand">Reading Check</div>
+      <div class="pilot">Pilot prototype</div>
+    </div>
+    <div class="report">
+      <div class="kicker">Reading check summary</div>
+      <h1>${name ? name + "'s " : ""}reading check report</h1>
+      <p class="muted small">${form.label} · ${new Date().toLocaleDateString()} · Pilot prototype</p>
+      <div class="warnbox">This is a screening check, not a diagnosis. It looks at patterns in sounds, word reading, fluency, and spelling. Only a full evaluation can explain why a child is struggling. The suggested pattern comes from a simple pilot rule, not a validated clinical cutoff.</div>
+
+      <h2>What we saw</h2>
+      <ul class="mutedlist">
+        <li>Sound awareness: ${r.p1ok} of 3.</li>
+        <li>Real words: ${r.p2real} of 4. Nonsense words: ${r.p2pseudo} of 4.</li>
+        <li>Common words: ${r.p3ok} of 6.</li>
+        <li>Spelling: ${r.p5ok} of 6.</li>
+        <li>Fluency: ${escapeAttr(S.fluency.wcpm)} words correct, ${escapeAttr(S.fluency.miscues)} miscues.</li>
+      </ul>
+
+      <h2>What this may mean</h2>
+      ${meaning}
+
+      <h2>What this does not mean</h2>
+      <ul class="mutedlist">
+        <li>It is not a diagnosis of dyslexia or any other condition.</li>
+        <li>It does not measure intelligence or potential.</li>
+        <li>It does not tell you whether teaching has been good or bad.</li>
+        <li>It is one snapshot. One hard day can change the results.</li>
+      </ul>
+
+      <h2>What to do next</h2>
+      ${next}
+
+      <h2>Copyable school paragraph</h2>
+      <p>"I'm requesting a full evaluation for my child, grade ${S.band === "A" ? "3–4" : "5–8"}, for a possible specific learning disability including dyslexia. Concerns: reading and spelling. The screening check showed a pattern that may need closer look. I'd like the district's evaluation process and timeline in writing, and I'd like to know what support happens while the evaluation is pending."</p>
+
+      <h2>At home</h2>
+      <ul class="mutedlist">
+        <li>10–20 minutes of structured practice, or a tutor using structured literacy. Short and consistent beats long and fought-over.</li>
+        <li>Audiobooks plus print, high-interest books, comics. Audiobooks count.</li>
+        <li>Praise effort and strategy, not speed. Separate the child from the reading.</li>
+      </ul>
+
+      <h2>What progress looks like</h2>
+      <p>Accuracy on nonsense words, words correct per minute, and spelling patterns, measured the same way each time. Check every 6–8 weeks. Expect months, not days.</p>
+
+      <h2>A note to the child</h2>
+      <p>"Your brain learns to read in a different way. That's not lazy or stupid. We'll find the way that works for you."</p>
+
+      <div class="row no-print">
+        <button class="primary" data-action="practice">Try a sample practice</button>
+        <button data-action="print">Print / save as PDF</button>
+        <button class="danger" data-action="reset">Start over</button>
+      </div>
+    </div>
+  `;
+}
+
+function renderPractice() {
+  app.innerHTML = `
+    <div class="topbar">
+      <div class="brand">Reading Check</div>
+      <div class="pilot">Pilot prototype</div>
+    </div>
+    <div class="card">
+      <div class="kicker">Sample practice</div>
+      <h1>A quick word-work trial</h1>
+      <p class="muted">This is a sample of what practice might look like. It is not instruction and not a test.</p>
+      <div id="practiceStep"></div>
+      <div class="row no-print">
+        <button class="primary" data-action="joinWaitlist">Join the practice list</button>
+      </div>
+    </div>
+    <div class="card">
+      <h1>Get the full practice</h1>
+      <p class="muted">The paid practice is not built yet. Join the list and we will contact you when it is ready.</p>
+      <label class="field"><span>Email (optional for a demo)</span><input id="email" type="email" placeholder="you@example.com" value="${escapeAttr(S.email)}"></label>
+      <div class="row"><button class="primary" data-action="joinWaitlist2">Join the list</button></div>
+      <div id="waitlistDone"></div>
+    </div>
+  `;
+  renderPracticeStep();
+}
+
+function renderPracticeStep() {
+  const box = document.getElementById("practiceStep");
+  if (S.practiceDone) {
+    box.innerHTML = `<div class="ok">Sample complete. This is only a demo of the flow.</div>`;
+    return;
+  }
+  box.innerHTML = `
+    <div id="practiceQuiz">
+      <div class="kicker">1 of 3</div>
+      <h2>Which word matches the sounds /s/ /p/ /l/ /a/ /sh/?</h2>
+      <div class="choices">
+        <button data-action="pPractice" data-v="splash">splash</button>
+        <button data-action="pPractice" data-v="splot">splot</button>
+        <button data-action="pPractice" data-v="spat">spat</button>
+      </div>
+    </div>`;
+}
+
+function renderWaitlistDone() {
+  const box = document.getElementById("waitlistDone");
+  if (!box) return;
+  box.innerHTML = '<div class="ok">You are on the list (demo).</div>';
+}
+
+function handleClick(e) {
+  const el = e.target.closest("[data-action]");
+  if (!el) return;
+  const action = el.dataset.action;
+
+  if (action === "band") {
+    S.childName = document.getElementById("childName")?.value || S.childName;
+    S.consent = document.getElementById("consent")?.checked || false;
+    S.band = el.dataset.v;
+    saveState();
+    renderStart();
+  } else if (action === "start") {
+    S.childName = document.getElementById("childName")?.value || "";
+    S.consent = document.getElementById("consent")?.checked || false;
+    if (!S.consent) {
+      alert("Please confirm the pilot acknowledgment to continue.");
+      return;
+    }
+    S.p1 = [null, null, null]; S.p1Idx = 0;
+    S.p2 = [null, null, null, null, null, null, null, null]; S.p2Idx = 0;
+    S.p3 = [null, null, null, null, null, null]; S.p3Idx = 0;
+    S.p5 = [null, null, null, null, null, null]; S.p5Idx = 0;
+    S.p5Error = [null, null, null, null, null, null];
+    S.fluency = { active: false, secondsLeft: 0, timer: null, showInputs: false, wcpm: "", miscues: "" };
+    S.result = null; S.demo = null; S.practiceDone = false; S.email = "";
+    saveState();
+    go("test");
+  } else if (action === "p1") {
+    S.p1[S.p1Idx] = Number(el.dataset.v);
+    saveState();
+    S.p1Idx++;
+    if (S.p1Idx >= 3) S.p2Idx = 0;
+    go("test");
+  } else if (action === "p2") {
+    S.p2[S.p2Idx] = Number(el.dataset.v);
+    saveState();
+    S.p2Idx++;
+    if (S.p2Idx >= 8) S.p3Idx = 0;
+    go("test");
+  } else if (action === "p3") {
+    S.p3[S.p3Idx] = Number(el.dataset.v);
+    saveState();
+    S.p3Idx++;
+    if (S.p3Idx >= 6) S.fluency = { active: false, secondsLeft: 0, timer: null, showInputs: false, wcpm: "", miscues: "" };
+    go("test");
+  } else if (action === "fluStart") {
+    S.fluency.active = true;
+    S.fluency.secondsLeft = 60;
+    saveState();
+    renderTest();
+    stopTimer();
+    S.fluency.timer = setInterval(() => {
+      S.fluency.secondsLeft -= 1;
+      saveState();
+      const clock = document.getElementById("clock");
+      if (clock) clock.textContent = S.fluency.secondsLeft + "s";
+      if (S.fluency.secondsLeft <= 0) {
+        stopTimer();
+        S.fluency.active = false;
+        S.fluency.showInputs = true;
+        renderTest();
+      }
+    }, 1000);
+  } else if (action === "fluStop") {
+    stopTimer();
+    S.fluency.active = false;
+    S.fluency.showInputs = true;
+    saveState();
+    renderTest();
+  } else if (action === "fluDone") {
+    S.fluency.wcpm = document.getElementById("wcpm")?.value || "";
+    S.fluency.miscues = document.getElementById("miscues")?.value || "";
+    stopTimer();
+    S.fluency.done = true;
+    S.p5 = [null, null, null, null, null, null];
+    S.p5Error = [null, null, null, null, null, null];
+    S.p5Idx = 0;
+    saveState();
+    go("test");
+  } else if (action === "spellInput") {
+    // handled on blur/check
+  } else if (action === "spellCheck") {
+    const idx = Number(el.dataset.i);
+    const form = FORMS[S.band];
+    const input = document.getElementById("spellInput");
+    const val = (input?.value || "").trim().toLowerCase();
+    const correct = val === form.p5[idx].word.toLowerCase();
+    S.p5[idx] = correct ? 1 : 0;
+    const feedback = document.getElementById("spellFeedback");
+    if (feedback) {
+      feedback.innerHTML = correct
+        ? '<div class="ok">Correct.</div>'
+        : '<div class="bad">Not correct. The word was <strong>' + form.p5[idx].word + '</strong>.</div>';
+    }
+    document.getElementById("spellActions").hidden = false;
+    const checkRow = document.getElementById("spellCheckRow");
+    if (checkRow) checkRow.hidden = true;
+    const inputEl = document.getElementById("spellInput");
+    if (inputEl) inputEl.disabled = true;
+    saveState();
+  } else if (action === "spellError") {
+    S.p5Error[Number(el.dataset.i)] = el.dataset.v;
+    saveState();
+  } else if (action === "spellNext") {
+    S.p5Idx++;
+    if (S.p5Idx >= 6) {
+      S.result = computeResult();
+      saveState();
+      go("result");
+    } else {
+      saveState();
+      go("test");
+    }
+  } else if (action === "quit") {
+    if (confirm("Start over? This clears the current pilot answers.")) {
+      stopTimer();
+      S = defaultState();
+      saveState();
+      renderStart();
+    }
+  } else if (action === "report") {
+    S.result = computeResult();
+    saveState();
+    go("report");
+  } else if (action === "practice") {
+    go("practice");
+  } else if (action === "print") {
+    window.print();
+  } else if (action === "reset") {
+    stopTimer();
+    S = defaultState();
+    saveState();
+    renderStart();
+  } else if (action === "pPractice") {
+    const value = el.dataset.v;
+    const box = document.getElementById("practiceQuiz");
+    if (!box) return;
+    if (value === "splash") {
+      box.innerHTML = '<div class="ok">Correct.</div><div class="row"><button class="primary" data-action="pPractice2">Next</button></div>';
+    } else {
+      box.innerHTML = '<div class="bad">Not quite. The word is <strong>splash</strong>.</div><div class="row"><button class="primary" data-action="pPractice2">Next</button></div>';
+    }
+  } else if (action === "pPractice2") {
+    document.getElementById("practiceStep").innerHTML = `
+      <div class="kicker">2 of 3</div>
+      <h2>Choose the word that means "a large sea wave."</h2>
+      <div class="choices">
+        <button data-action="pPractice3" data-v="tsunami">tsunami</button>
+        <button data-action="pPractice3" data-v="pencil">pencil</button>
+      </div>`;
+  } else if (action === "pPractice3") {
+    const ok = el.dataset.v === "tsunami";
+    document.getElementById("practiceStep").innerHTML = `
+      <div class="kicker">3 of 3</div>
+      <h2>Type the word that means "a very small child."</h2>
+      <input id="practiceLast" type="text" style="font-size:22px;padding:14px;width:100%">
+      <div class="row"><button class="primary" data-action="pPractice4">Check</button></div>
+      <div id="practiceLastFeedback"></div>`;
+  } else if (action === "pPractice4") {
+    const val = (document.getElementById("practiceLast")?.value || "").trim().toLowerCase();
+    const fb = document.getElementById("practiceLastFeedback");
+    fb.innerHTML = val === "toddler" ? '<div class="ok">Correct.</div>' : '<div class="bad">Not quite. The word is <strong>toddler</strong>.</div>';
+    S.practiceDone = true;
+    saveState();
+    renderPracticeStep();
+  } else if (action === "joinWaitlist" || action === "joinWaitlist2") {
+    S.email = document.getElementById("email")?.value || "";
+    saveState();
+    renderWaitlistDone();
+  }
+}
+
+app.addEventListener("click", handleClick);
+app.addEventListener("input", (e) => {
+  if (e.target && e.target.id === "childName") {
+    S.childName = e.target.value;
+    saveState();
+  }
+});
+
+function render() {
+  if (S.screen === "start") renderStart();
+  else if (S.screen === "test") renderTest();
+  else if (S.screen === "result") renderResult();
+  else if (S.screen === "report") renderReport();
+  else if (S.screen === "practice") renderPractice();
+  else renderStart();
+}
+
+// Test/debug hook: ?demo=pass|fail|moderate|inconclusive skips to a report for visual testing.
+(function debugHook() {
+  const params = new URLSearchParams(location.search);
+  const mode = params.get("demo");
+  if (!mode) return;
+  S.band = params.get("band") || "A";
+
+  if (mode === "pass") {
+    S.p1 = [0, 2, 0]; S.p2 = [1, 1, 1, 1, 1, 1, 1, 1];
+    S.p3 = [1, 1, 1, 1, 1, 1]; S.p5 = [1, 1, 1, 1, 1, 1];
+    S.fluency = { active: false, secondsLeft: 0, timer: null, showInputs: false, done: true, wcpm: "92", miscues: "1" };
+  } else if (mode === "fail") {
+    S.p1 = [0, 1, 0]; S.p2 = [1, 1, 0, 0, 0, 0, 0, 0];
+    S.p3 = [1, 1, 0, 0, 0, 0]; S.p5 = [1, 0, 0, 0, 0, 0];
+    S.fluency = { active: false, secondsLeft: 0, timer: null, showInputs: false, done: true, wcpm: "41", miscues: "6" };
+  } else if (mode === "moderate") {
+    S.p1 = [0, 1, 0]; S.p2 = [1, 1, 1, 0, 0, 0, 0, 0];
+    S.p3 = [1, 1, 1, 1, 0, 0]; S.p5 = [1, 1, 1, 0, 0, 0];
+    S.fluency = { active: false, secondsLeft: 0, timer: null, showInputs: false, done: true, wcpm: "55", miscues: "4" };
+  } else if (mode === "inconclusive") {
+    S.p1 = [0, null, 0]; S.p2 = [1, 1, null, 0, 0, 0, 0, 0];
+    S.p3 = [1, 1, 0, 0, 0, 0]; S.p5 = [1, 0, 0, 0, 0, 0];
+    S.fluency = { active: false, secondsLeft: 0, timer: null, showInputs: false, done: true, wcpm: "50", miscues: "3" };
+  } else {
+    return;
+  }
+
+  S.result = computeResult();
+  S.screen = "report";
+  // Do not save demo state to the main storage key; it must not leak into a real session.
+})();
+
+
+render();
+</script>
+</body>
+</html>
