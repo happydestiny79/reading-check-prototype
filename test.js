@@ -1,4 +1,39 @@
 const { JSDOM } = require("jsdom");
+const http = require("http");
+const fs = require("fs");
+const path = require("path");
+
+let server;
+
+async function startServer() {
+  server = http.createServer((req, res) => {
+    const urlPath = decodeURIComponent((req.url || "/").split("?")[0]);
+    const filePath = path.join(__dirname, urlPath === "/" ? "index.html" : urlPath);
+    if (!filePath.startsWith(__dirname)) {
+      res.writeHead(403);
+      res.end("Forbidden");
+      return;
+    }
+    fs.readFile(filePath, (err, data) => {
+      if (err) {
+        res.writeHead(404);
+        res.end("Not found");
+        return;
+      }
+      const ext = path.extname(filePath).toLowerCase();
+      const types = {
+        ".html": "text/html; charset=utf-8",
+        ".js": "text/javascript; charset=utf-8",
+        ".css": "text/css; charset=utf-8",
+        ".json": "application/json"
+      };
+      res.writeHead(200, { "Content-Type": types[ext] || "application/octet-stream" });
+      res.end(data);
+    });
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  return `http://127.0.0.1:${server.address().port}/`;
+}
 
 async function load(url) {
   const dom = await JSDOM.fromURL(url, {
@@ -32,7 +67,7 @@ function assert(cond, msg) {
 }
 
 (async () => {
-  const base = "http://127.0.0.1:8765/";
+  const base = await startServer();
 
   // 1. Start screen renders and warns.
   {
@@ -220,6 +255,7 @@ function assert(cond, msg) {
   }
 
   console.log("\nALL TESTS PASSED");
+  server.close();
 })().catch((err) => {
   console.error("TEST ERROR:", err.message);
   console.error(err.stack);
